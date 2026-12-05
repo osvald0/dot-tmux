@@ -11,12 +11,12 @@ Open the shared picker with `prefix a` or `prefix r` to see running agents,
 delivery stages, PR checks, cost, and what each waiting session needs from you.
 Highlight a row with the arrow keys or its number and press Enter to jump to it.
 
-![Agent picker with the first row highlighted, two waiting rows (a run whose PR has a failed check and a session asking a question), a failed run, and two running runs, with stage dots, PR health, and cost](docs/images/session-picker.png)
+![Agent picker with the first row highlighted, two waiting rows (a run with a merged PR and an open one with a failed check, and a session asking a question), a failed run, and two running runs, with stage dots, PR health, and cost](docs/images/session-picker.png)
 
 Press `d` for the highlighted run's details: the stage bar, the PR's size,
 checks, and open threads, and the session's tokens and cost.
 
-![Run details for APP-101 showing tokens and cost, the stage bar at Bot, one failed lint check, and two open review threads](docs/images/run-details.png)
+![Run details for APP-101 showing tokens and cost, the stage bar at Bot, a merged first PR, and a second PR with one failed lint check and two open review threads](docs/images/run-details.png)
 
 See [picker columns](#picker-columns) for where each value comes from, and
 [picker status meanings](#picker-status-meanings) for the `STATE` labels.
@@ -153,7 +153,7 @@ metadata with `runs set`; a conversation can appear without a delivery run.
 | `STATE` | Session activity reported by agent hooks, or the run state recorded with `runs set --state`. A linked session waiting or reporting an error overrides an unfinished run's displayed state; inactivity can produce `quiet` or `lost` |
 | `WHERE` | Live tmux session name and window index, such as `work:2`; falls back to a saved pane ID when its location cannot be resolved, or `-` when disconnected |
 | `STAGE` | Six dots for Plan, Build, PR, Review, Bot, and Done, then the phase written with `runs set --phase`. A phase starting with a delivery phase number (`5 implement`) maps exactly; other phases map by their words. A GitHub check can replace the phase with `MERGED` or `CLOSED` when the linked PR finishes |
-| `PR` | The newest open PR from `runs set --pr`, then its checks (`✓`, `✗` with the failed count, `…` pending) and open review threads, read with `gh` at most every five minutes, then `+N` for the run's other PRs; `-` if none is saved. A run can hold several PRs, stacked or independent, and finishes once all of them merged or closed |
+| `PR` | Every PR added with `runs set --pr`, in order. An open one shows its checks (`✓`, `✗` with the failed count, `…` pending) and open review threads, read with `gh` at most every five minutes; a finished one shows `merged` or `closed`; `-` if none is saved. A run can hold several PRs, stacked or independent, and finishes once all of them merged or closed |
 | `NOW` | For a running delivery run, the last tool activity and agent role recorded by the Claude heartbeat hook. Shows `thinking` after that tool finishes, or `-` without activity data |
 | `FOR` | Elapsed time calculated from the tool's start while busy, the latest update while running without an active tool, or the state change otherwise. This is not total conversation duration; `-` means a session has no known state timestamp |
 | `COST` | The session's cost so far, from the `@agent_usage` pane option this status line sets |

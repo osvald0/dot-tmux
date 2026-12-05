@@ -49,6 +49,8 @@ COLORS = dict(
 )
 FAKE_GH = """#!/bin/sh
 case "$1 $2 $3" in
+  "pr view https://github.com/acme/app/pull/112")
+    echo '{"state":"MERGED","isDraft":false,"additions":96,"deletions":12,"mergeable":"UNKNOWN","statusCheckRollup":[{"name":"lint","status":"COMPLETED","conclusion":"SUCCESS"}]}' ;;
   "pr view https://github.com/acme/app/pull/118")
     echo '{"state":"OPEN","isDraft":false,"additions":284,"deletions":31,"mergeable":"MERGEABLE","statusCheckRollup":[{"name":"lint","status":"COMPLETED","conclusion":"FAILURE"},{"name":"test","status":"COMPLETED","conclusion":"SUCCESS"},{"name":"build","status":"COMPLETED","conclusion":"SUCCESS"}]}' ;;
   "pr view https://github.com/acme/app/pull/121")
@@ -157,14 +159,14 @@ def register(target, agent, status, session_id, title, usage, transcript_path=""
     )
 
 
-def track(run_id, session_id, agent, state, phase, pr="", note=""):
+def track(run_id, session_id, agent, state, phase, prs=(), note=""):
     command = [str(RUNS), "set", run_id, "--session", session_id, "--agent", agent, "--repo", "app",
                "--state", state, "--phase", phase]
-    if pr:
-        command += ["--pr", pr]
     if note:
         command += ["--note", note]
     subprocess.run(command, env=ENV, check=True, capture_output=True)
+    for pr in prs:
+        subprocess.run([str(RUNS), "set", run_id, "--pr", pr], env=ENV, check=True, capture_output=True)
 
 
 def capture():
@@ -195,12 +197,13 @@ def capture():
 
         register("work:0", "claude", "waiting", "s101", "APP-101", "41.2M (39.8M cached) · $18.40")
         track("APP-101", "s101", "claude", "waiting", "8 bot review",
-              "https://github.com/acme/app/pull/118", "1 check(s) failed, 2 open thread(s)")
+              ("https://github.com/acme/app/pull/112", "https://github.com/acme/app/pull/118"),
+              "1 check(s) failed, 2 open thread(s)")
         register("work:1", "codex", "working", "s102", "APP-102", "12.9M (12.1M cached) · $6.05")
         track("APP-102", "s102", "codex", "running", "5 implement")
         register("work:2", "claude", "done", "s103", "APP-103", "22.4M (21.0M cached) · $9.70")
         track("APP-103", "s103", "claude", "running", "7 local review",
-              "https://github.com/acme/app/pull/121")
+              ("https://github.com/acme/app/pull/121",))
         register("work:3", "claude", "error", "s104", "APP-104", "3.3M (3.0M cached) · $1.48")
         track("APP-104", "s104", "claude", "running", "2 consistency check")
         register("docs:0", "claude", "waiting", "s201", "Tidy the setup docs",
