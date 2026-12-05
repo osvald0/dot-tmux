@@ -9,8 +9,7 @@ session picker, conversation logs, usage popups, and terminal layout restore.
 
 Open the shared picker with `prefix a` or `prefix r` to see running agents,
 delivery stages, PR checks, cost, and what each waiting session needs from you.
-Move the highlight with the arrow keys and press Enter, or type a row number, to
-jump to it.
+Highlight a row with the arrow keys or its number and press Enter to jump to it.
 
 ![Agent picker with the first row highlighted, two waiting rows (a run whose PR has a failed check and a session asking a question), a failed run, and two running runs, with stage dots, PR health, and cost](docs/images/session-picker.png)
 
@@ -100,11 +99,10 @@ existing server's custom prefix.
 | `prefix O` | Sort tabs by name (also automatic) |
 | `prefix Ctrl-s` / `prefix Ctrl-r` | Save / restore the terminal workspace |
 
-In the agent picker, move the highlight with the arrow keys and press Enter to
-jump, or type a row number. `d` shows the highlighted row's details and `o`
-opens its PR; `q` closes. Both picker shortcuts open the same
-view. The picker refreshes every 15 seconds when you are not entering a row
-number, and the highlight stays on the same run.
+In the agent picker, highlight a row with the arrow keys or by typing its number,
+then press Enter to jump, `d` for its details, or `o` to open its PR. The
+details also take `o` and Enter; `q` closes. Both picker shortcuts open the same view. The picker refreshes every 15
+seconds, and the highlight stays on the same run.
 
 After detaching, reconnect with `tmux attach -t work` (use your session name).
 See [navigation, names, and clipboard](docs/reference.md#navigation-names-and-clipboard)
