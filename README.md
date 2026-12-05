@@ -9,11 +9,12 @@ session picker, conversation logs, usage popups, and terminal layout restore.
 
 Open the shared picker with `prefix a` or `prefix r` to see running agents,
 delivery stages, PR checks, cost, and what each waiting session needs from you.
-Type a row number to jump to it.
+Move the highlight with the arrow keys and press Enter, or type a row number, to
+jump to it.
 
-![Agent picker with two waiting rows (a run whose PR has a failed check and a session asking a question), a failed run, and two running runs, with stage dots, PR health, and cost](docs/images/session-picker.png)
+![Agent picker with the first row highlighted, two waiting rows (a run whose PR has a failed check and a session asking a question), a failed run, and two running runs, with stage dots, PR health, and cost](docs/images/session-picker.png)
 
-Press `d` and a row number for a run's details: the stage bar, the PR's size,
+Press `d` and Enter, or `d` and a row number, for a run's details: the stage bar, the PR's size,
 checks, and open threads, and the session's tokens and cost.
 
 ![Run details for APP-101 showing tokens and cost, the stage bar at Bot, one failed lint check, and two open review threads](docs/images/run-details.png)
@@ -99,9 +100,11 @@ existing server's custom prefix.
 | `prefix O` | Sort tabs by name (also automatic) |
 | `prefix Ctrl-s` / `prefix Ctrl-r` | Save / restore the terminal workspace |
 
-In the agent picker, type a row number to jump, `d` followed by a number for its
-details, `o` followed by a number to open its PR, or `q` to close. Both picker shortcuts open the same view.
-The picker refreshes every 15 seconds when you are not entering a row number.
+In the agent picker, move the highlight with the arrow keys and press Enter to
+jump, or type a row number. `d` or `o` followed by Enter or a number shows that
+row's details or opens its PR; `q` closes. Both picker shortcuts open the same
+view. The picker refreshes every 15 seconds when you are not entering a row
+number, and the highlight stays on the same run.
 
 After detaching, reconnect with `tmux attach -t work` (use your session name).
 See [navigation, names, and clipboard](docs/reference.md#navigation-names-and-clipboard)
