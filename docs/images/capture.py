@@ -224,8 +224,6 @@ def capture():
         drain(master, stream, 2.0)
         render(screen, "session-picker")
         os.write(master, b"d")
-        drain(master, stream, 0.4)
-        os.write(master, b"1")
         drain(master, stream, 2.0)
         render(screen, "run-details")
         os.write(master, b"q")
