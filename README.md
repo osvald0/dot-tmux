@@ -9,14 +9,15 @@ session picker, conversation logs, usage popups, and terminal layout restore.
 
 Open the shared picker with `prefix a` or `prefix r` to see running agents,
 delivery stages, PR checks, cost, and what each waiting session needs from you.
-Type a row number to jump to it.
+Highlight a row with the arrow keys (or `j` and `k`) or its number and press
+Enter to jump to it.
 
-![Agent picker with two waiting rows (a run whose PR has a failed check and a session asking a question), a failed run, and two running runs, with stage dots, PR health, and cost](docs/images/session-picker.png)
+![Agent picker with the first row highlighted, two waiting rows (a run with a merged PR and an open one with a failed check, and a session asking a question), a failed run, and two running runs, with stage dots, PR health, and cost](docs/images/session-picker.png)
 
-Press `d` and a row number for a run's details: the stage bar, the PR's size,
+Press `d` for the highlighted run's details: the stage bar, each PR's size,
 checks, and open threads, and the session's tokens and cost.
 
-![Run details for APP-101 showing tokens and cost, the stage bar at Bot, one failed lint check, and two open review threads](docs/images/run-details.png)
+![Run details for APP-101 showing tokens and cost, the stage bar at Bot, a merged first PR, and a second PR with one failed lint check and two open review threads](docs/images/run-details.png)
 
 See [picker columns](#picker-columns) for where each value comes from, and
 [picker status meanings](#picker-status-meanings) for the `STATE` labels.
@@ -99,9 +100,12 @@ existing server's custom prefix.
 | `prefix O` | Sort tabs by name (also automatic) |
 | `prefix Ctrl-s` / `prefix Ctrl-r` | Save / restore the terminal workspace |
 
-In the agent picker, type a row number to jump, `d` followed by a number for its
-details, `o` followed by a number to open its PR, or `q` to close. Both picker shortcuts open the same view.
-The picker refreshes every 15 seconds when you are not entering a row number.
+In the agent picker, highlight a row with the arrow keys (or `j` and `k`) or by
+typing its number, then press Enter to jump, `d` for its details, or `o` to open
+its PR. The details also take `o` and Enter, and a PR's number for a run with
+several; any other key returns to the list. `q` or Esc closes the picker. Both
+picker shortcuts open the same view. The picker refreshes every 15 seconds, and
+the highlight stays on the same run.
 
 After detaching, reconnect with `tmux attach -t work` (use your session name).
 See [navigation, names, and clipboard](docs/reference.md#navigation-names-and-clipboard)
@@ -147,12 +151,12 @@ metadata with `runs set`; a conversation can appear without a delivery run.
 
 | Column | Content and source |
 | --- | --- |
-| `#` | Row number assigned by the picker for jumping or opening a PR; it can change when the list is reordered |
+| `#` | Row number assigned by the picker; typing it highlights the row. It can change when the list is reordered |
 | `ID` | For a delivery run, the ID supplied to `runs set`, often a task number. For a session, its saved title, refreshed from the tmux window name or pane title when automatic naming is enabled; falls back to the conversation ID and displays up to 40 characters |
 | `STATE` | Session activity reported by agent hooks, or the run state recorded with `runs set --state`. A linked session waiting or reporting an error overrides an unfinished run's displayed state; inactivity can produce `quiet` or `lost` |
 | `WHERE` | Live tmux session name and window index, such as `work:2`; falls back to a saved pane ID when its location cannot be resolved, or `-` when disconnected |
-| `STAGE` | Six dots for Plan, Build, PR, Review, Bot, and Done, then the phase written with `runs set --phase`. A phase starting with a delivery phase number (`5 implement`) maps exactly; other phases map by their words. A GitHub check can replace the phase with `MERGED` or `CLOSED` when the linked PR finishes |
-| `PR` | The PR number from `runs set --pr`, then its checks (`✓`, `✗` with the failed count, `…` pending) and open review threads, read with `gh` at most every five minutes; `-` if none is saved |
+| `STAGE` | Six dots for Plan, Build, PR, Review, Bot, and Done, then the phase written with `runs set --phase`. A phase starting with a delivery phase number (`5 implement`) maps exactly; other phases map by their words. A GitHub check can replace the phase with `MERGED` or `CLOSED` once all of the run's PRs are merged or closed |
+| `PR` | Every PR added with `runs set --pr`, in order, one per line. An open one shows its checks (`✓`, `✗` with the failed count, `…` pending) and open review threads, read with `gh` at most every five minutes; a finished one shows `merged` or `closed`; `-` if none is saved. A run can hold several PRs, stacked or independent, and finishes once all of them are merged or closed |
 | `NOW` | For a running delivery run, the last tool activity and agent role recorded by the Claude heartbeat hook. Shows `thinking` after that tool finishes, or `-` without activity data |
 | `FOR` | Elapsed time calculated from the tool's start while busy, the latest update while running without an active tool, or the state change otherwise. This is not total conversation duration; `-` means a session has no known state timestamp |
 | `COST` | The session's cost so far, from the `@agent_usage` pane option this status line sets |
