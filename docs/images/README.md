@@ -28,3 +28,8 @@ data. Match the account's displayed fields before replacing amounts and limits.
 Keep the configured popup size, borders, colors, and default controls. Use
 descriptive task names in the picker, tree, and tabs. Check readability at the
 width used in the docs, and update the alt text if the example changes.
+
+[capture.py](capture.py) redraws the session picker, run details, and agent
+status images this way. After a change to the `runs` output or the status bar,
+run `uv run docs/images/capture.py` from the checkout; it needs agent-skills'
+`runs` in `~/.local/bin` and the installed Catppuccin theme.
