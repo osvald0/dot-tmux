@@ -10,7 +10,8 @@ Popups use Catppuccin Mocha over a Dracula terminal background.
 | --- | --- |
 | [Session picker](session-picker.png) | The installed agent-skills `runs popup`, using an isolated SQLite registry and temporary tmux server |
 | [Session tree](session-tree.png) | The `prefix s` binding in [tmux.conf](../../tmux.conf), with sample sessions and pane activity |
-| [Agent status](agent-status.png) | The same server's status bar, showing all five activity colors and a waiting delivery run |
+| [Run details](run-details.png) | The session picker popup after `d` and `1`, with a stubbed `gh` returning a failed check and two open threads |
+| [Agent status](agent-status.png) | The same server's status bar, showing four activity colors and the red `Runs` block for a blocked run |
 | [Conversation logs](conversation-logs.png) | The running [tmux-agent-logs](../../bin/tmux-agent-logs) viewer, reading sample transcript and task files |
 | [Tab usage](tab-usage.png) | [tmux-agent-usage-popup](../../bin/tmux-agent-usage-popup) in its configured 36 by 14 popup, with sample Claude pane values |
 | [Account usage](account-usage.png) | [tmux-ai-usage](../../bin/tmux-ai-usage) in its configured 54 by 13 popup, with sample Claude monthly and daily spend and Codex weekly usage |

@@ -8,9 +8,15 @@ session picker, conversation logs, usage popups, and terminal layout restore.
 ## Preview
 
 Open the shared picker with `prefix a` or `prefix r` to see running agents,
-delivery phases, and sessions waiting for you. Type a row number to jump to it.
+delivery stages, PR checks, cost, and what each waiting session needs from you.
+Type a row number to jump to it.
 
-![Agent picker with waiting, failed, running, and finished sessions, plus colored tmux tabs](docs/images/session-picker.png)
+![Agent picker with two waiting rows (a run whose PR has a failed check and a session asking a question), a failed run, and two running runs, with stage dots, PR health, and cost](docs/images/session-picker.png)
+
+Press `d` and a row number for a run's details: the stage bar, the PR's size,
+checks, and open threads, and the session's tokens and cost.
+
+![Run details for APP-101 showing tokens and cost, the stage bar at Bot, one failed lint check, and two open review threads](docs/images/run-details.png)
 
 See [picker columns](#picker-columns) for where each value comes from, and
 [picker status meanings](#picker-status-meanings) for the `STATE` labels.
@@ -93,8 +99,8 @@ existing server's custom prefix.
 | `prefix O` | Sort tabs by name (also automatic) |
 | `prefix Ctrl-s` / `prefix Ctrl-r` | Save / restore the terminal workspace |
 
-In the agent picker, type a row number to jump, `o` followed by a number to open
-its PR, or `q` to close. Both picker shortcuts open the same view.
+In the agent picker, type a row number to jump, `d` followed by a number for its
+details, `o` followed by a number to open its PR, or `q` to close. Both picker shortcuts open the same view.
 The picker refreshes every 15 seconds when you are not entering a row number.
 
 After detaching, reconnect with `tmux attach -t work` (use your session name).
@@ -110,7 +116,7 @@ the preview below the list shows the selected workspace.
 
 The tab's number block and the dots in `prefix s` show the agent's activity:
 
-![Task tabs APP-101 Login through APP-105 Settings showing yellow waiting, blue working, green finished, red failed, and gray ready states](docs/images/agent-status.png)
+![Task tabs APP-101 Login through APP-104 Checkout showing yellow waiting, blue working, green finished, and red failed states, and a red Runs block with one waiting run that is blocked](docs/images/agent-status.png)
 
 Tabs can have descriptive task names. Use `prefix ,` to rename a window; its
 activity color still follows the agent in that window.
@@ -126,7 +132,10 @@ expanded pane rows show each agent's own state.
 | Gray | Ready, or no agent in the pane |
 
 The right side of the status bar shows waiting delivery runs and resource usage
-at 80% or above. The run count excludes sessions without a delivery run.
+at 80% or above. The run count excludes sessions without a delivery run. The
+`Runs` block is yellow, and turns red with a blocked count when a waiting run's
+PR has a failed check or `pr-wait` reported something not done (unpushed commits,
+a wrong base, an oversized PR).
 Claude and opencode can notify you when they need attention; Codex handles its
 own notifications. See [notification behavior](docs/reference.md#notifications).
 
@@ -142,14 +151,15 @@ metadata with `runs set`; a conversation can appear without a delivery run.
 | `ID` | For a delivery run, the ID supplied to `runs set`, often a task number. For a session, its saved title, refreshed from the tmux window name or pane title when automatic naming is enabled; falls back to the conversation ID and displays up to 40 characters |
 | `STATE` | Session activity reported by agent hooks, or the run state recorded with `runs set --state`. A linked session waiting or reporting an error overrides an unfinished run's displayed state; inactivity can produce `quiet` or `lost` |
 | `WHERE` | Live tmux session name and window index, such as `work:2`; falls back to a saved pane ID when its location cannot be resolved, or `-` when disconnected |
-| `PHASE` | Workflow stage written with `runs set --phase`, such as `Review` or `Verify`. A GitHub check can replace it with `MERGED` or `CLOSED` when the linked PR finishes |
-| `PR` | URL saved with `runs set --pr`, displayed as its PR number when it matches a GitHub pull request URL; `-` if none is saved |
+| `STAGE` | Six dots for Plan, Build, PR, Review, Bot, and Done, then the phase written with `runs set --phase`. A phase starting with a delivery phase number (`5 implement`) maps exactly; other phases map by their words. A GitHub check can replace the phase with `MERGED` or `CLOSED` when the linked PR finishes |
+| `PR` | The PR number from `runs set --pr`, then its checks (`✓`, `✗` with the failed count, `…` pending) and open review threads, read with `gh` at most every five minutes; `-` if none is saved |
 | `NOW` | For a running delivery run, the last tool activity and agent role recorded by the Claude heartbeat hook. Shows `thinking` after that tool finishes, or `-` without activity data |
 | `FOR` | Elapsed time calculated from the tool's start while busy, the latest update while running without an active tool, or the state change otherwise. This is not total conversation duration; `-` means a session has no known state timestamp |
-| `NOTE` | Short message written with `runs set --note`, usually what needs attention or the next step |
+| `COST` | The session's cost so far, from the `@agent_usage` pane option this status line sets |
+| `WAITING ON / NOTE` | The message written with `runs set --note`. Without one, a waiting or idle session shows the question it last asked, the tool call waiting for approval, or its last line |
 
-`PHASE`, `PR`, and `NOTE` belong to delivery runs, so ordinary session rows leave
-them blank or show `-`. `NOW` needs heartbeat data; it does not infer activity
+`STAGE` and `PR` belong to delivery runs, so ordinary session rows leave them
+blank or show `-`. `NOW` needs heartbeat data; it does not infer activity
 from the conversation text. The run ID, phase, and note are supplied by the
 workflow or a manual command, not fetched automatically from a ticket tracker.
 
