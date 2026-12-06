@@ -30,10 +30,20 @@ WORK = Path(tempfile.mkdtemp(prefix="dot-tmux-capture-"))
 RUNS = Path.home() / ".local/bin/runs"
 SOCKET = str(Path(tempfile.mkdtemp(prefix="dtc", dir="/tmp")) / "s")
 COLUMNS, LINES = 150, 24
+NOW = 1796472600
 
 (WORK / "bin").mkdir(parents=True)
+(WORK / "clock").mkdir()
+(WORK / "clock/sitecustomize.py").write_text(
+    "import os, time\n"
+    "if 'CAPTURE_TIME' in os.environ:\n"
+    "    time.time = lambda: float(os.environ['CAPTURE_TIME'])\n"
+)
 ENV = dict(
     os.environ,
+    PYTHONPATH=str(WORK / "clock"),
+    CAPTURE_TIME=str(NOW),
+    TZ="UTC",
     TERM="xterm-256color",
     RUNS_DB=str(WORK / "sessions.sqlite3"),
     RUNS_DIR=str(WORK / "legacy"),
@@ -141,32 +151,35 @@ def transcript(question):
     return str(file)
 
 
-def register(target, agent, status, session_id, title, usage, transcript_path=""):
+def at(ago):
+    return dict(ENV, CAPTURE_TIME=str(NOW - ago))
+
+
+def register(target, agent, status, session_id, title, usage, transcript_path="", ago=0):
     pane = tmux("display-message", "-p", "-t", target, "#{pane_id}")
-    since = str(int(time.time()) - 90)
     for key, value in [
         ("agent_status", status),
         ("agent_type", agent),
         ("agent_session_id", session_id),
-        ("agent_status_since", since),
+        ("agent_status_since", str(NOW - ago)),
         ("agent_usage", usage),
     ]:
         tmux("set-option", "-p", "-t", pane, "@" + key, value)
     payload = {"session_id": session_id, "cwd": "/projects/app", "transcript_path": transcript_path}
     subprocess.run(
         [str(RUNS), "session", status, "--agent", agent, "--pane", pane, "--socket", SOCKET, "--title", title],
-        input=json.dumps(payload), env=ENV, text=True, check=True,
+        input=json.dumps(payload), env=at(ago), text=True, check=True,
     )
 
 
-def track(run_id, session_id, agent, state, phase, prs=(), note=""):
+def track(run_id, session_id, agent, state, phase, prs=(), note="", ago=0):
     command = [str(RUNS), "set", run_id, "--session", session_id, "--agent", agent, "--repo", "app",
                "--state", state, "--phase", phase]
     if note:
         command += ["--note", note]
-    subprocess.run(command, env=ENV, check=True, capture_output=True)
+    subprocess.run(command, env=at(ago), check=True, capture_output=True)
     for pr in prs:
-        subprocess.run([str(RUNS), "set", run_id, "--pr", pr], env=ENV, check=True, capture_output=True)
+        subprocess.run([str(RUNS), "set", run_id, "--pr", pr], env=at(ago), check=True, capture_output=True)
 
 
 def capture():
@@ -195,19 +208,19 @@ def capture():
             tmux("new-window", "-d", "-t", "work", "-n", name, "/bin/cat")
         tmux("new-session", "-d", "-s", "docs", "-n", "Setup docs", "/bin/cat")
 
-        register("work:0", "claude", "waiting", "s101", "APP-101", "41.2M (39.8M cached) · $18.40")
+        register("work:0", "claude", "waiting", "s101", "APP-101", "41.2M (39.8M cached) · $18.40", ago=540)
         track("APP-101", "s101", "claude", "waiting", "8 bot review",
               ("https://github.com/acme/app/pull/112", "https://github.com/acme/app/pull/118"),
-              "1 check(s) failed, 2 open thread(s)")
-        register("work:1", "codex", "working", "s102", "APP-102", "12.9M (12.1M cached) · $6.05")
-        track("APP-102", "s102", "codex", "running", "5 implement")
-        register("work:2", "claude", "done", "s103", "APP-103", "22.4M (21.0M cached) · $9.70")
+              "1 check(s) failed, 2 open thread(s)", ago=540)
+        register("work:1", "codex", "working", "s102", "APP-102", "12.9M (12.1M cached) · $6.05", ago=20)
+        track("APP-102", "s102", "codex", "running", "5 implement", ago=20)
+        register("work:2", "claude", "done", "s103", "APP-103", "22.4M (21.0M cached) · $9.70", ago=240)
         track("APP-103", "s103", "claude", "running", "7 local review",
-              ("https://github.com/acme/app/pull/121",))
-        register("work:3", "claude", "error", "s104", "APP-104", "3.3M (3.0M cached) · $1.48")
-        track("APP-104", "s104", "claude", "running", "2 consistency check")
+              ("https://github.com/acme/app/pull/121",), ago=240)
+        register("work:3", "claude", "error", "s104", "APP-104", "3.3M (3.0M cached) · $1.48", ago=180)
+        track("APP-104", "s104", "claude", "running", "2 consistency check", ago=180)
         register("docs:0", "claude", "waiting", "s201", "Tidy the setup docs",
-                 "2.1M (1.9M cached) · $0.92", transcript("Should the README keep the Linux steps?"))
+                 "2.1M (1.9M cached) · $0.92", transcript("Should the README keep the Linux steps?"), ago=480)
 
         tmux("set-option", "-g", "status-right", f"#({RUNS} bar)")
         tmux("select-window", "-t", "work:0")

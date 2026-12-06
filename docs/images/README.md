@@ -32,4 +32,6 @@ width used in the docs, and update the alt text if the example changes.
 [capture.py](capture.py) redraws the session picker, run details, and agent
 status images this way. After a change to the `runs` output or the status bar,
 run `uv run docs/images/capture.py` from the checkout; it needs agent-skills'
-`runs` in `~/.local/bin` and the installed Catppuccin theme.
+`runs` in `~/.local/bin` and the installed Catppuccin theme. It pins the clock
+`runs` reads to a fixed time, so the durations stay the same and an unchanged
+image comes out byte for byte identical.
