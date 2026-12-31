@@ -57,8 +57,8 @@ def verify(runs):
             command("set", "integration-run", "--session", SESSION, "--agent", "claude", "--repo", "demo", "--phase", "Verify")
             hook("waiting")
             visible = command()
-            assert "integration-run" in visible and "WAITING" in visible, visible
-            assert "1 waiting" in command("bar")
+            row = next((line for line in visible.splitlines() if "integration-run" in line), "")
+            assert row.split()[2:3] == ["WAITING"], visible
             hook("clear")
             history = command("--all")
             assert "integration-run" in history and "old-run" in history, history
@@ -84,7 +84,7 @@ def verify(runs):
                 input="{}", text=True, env=env, check=True,
             )
             assert "opencode --session ses_integration" in command("go", "opencode-run")
-            print("Real tmux registration, waiting picker/bar, disconnect, all-provider resume, and preserved migration source passed.")
+            print("Real tmux registration, waiting list, disconnect, all-provider resume, and preserved migration source passed.")
         finally:
             subprocess.run(["tmux", "-S", socket, "kill-server"], check=False, capture_output=True)
 

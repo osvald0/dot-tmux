@@ -1,15 +1,8 @@
 # /// script
 # dependencies = ["pillow", "pyte"]
 # ///
-"""Redraw session-picker.png, run-details.png and agent-status.png.
-
-Runs the installed `runs popup` in a temporary tmux server with sample panes, a
-temporary registry and a stubbed `gh`: uv run docs/images/capture.py
-"""
-
 import codecs
 import fcntl
-import json
 import os
 import pty
 import select
@@ -27,29 +20,15 @@ from PIL import Image, ImageDraw, ImageFont
 OUTPUT = Path(__file__).resolve().parent
 ROOT = OUTPUT.parents[1]
 WORK = Path(tempfile.mkdtemp(prefix="dot-tmux-capture-"))
-RUNS = Path.home() / ".local/bin/runs"
-SOCKET = str(Path(tempfile.mkdtemp(prefix="dtc", dir="/tmp")) / "s")
-COLUMNS, LINES = 150, 24
-NOW = 1796472600
-
-(WORK / "bin").mkdir(parents=True)
-(WORK / "clock").mkdir()
-(WORK / "clock/sitecustomize.py").write_text(
-    "import os, time\n"
-    "if 'CAPTURE_TIME' in os.environ:\n"
-    "    time.time = lambda: float(os.environ['CAPTURE_TIME'])\n"
-)
-ENV = dict(
-    os.environ,
-    PYTHONPATH=str(WORK / "clock"),
-    CAPTURE_TIME=str(NOW),
-    TZ="UTC",
-    TERM="xterm-256color",
-    RUNS_DB=str(WORK / "sessions.sqlite3"),
-    RUNS_DIR=str(WORK / "legacy"),
-    TMUX=f"{SOCKET},0,0",
-    PATH=f"{WORK / 'bin'}:" + os.environ["PATH"],
-)
+SOCKETS = Path(tempfile.mkdtemp(prefix="dtc", dir="/tmp"))
+WINDOWS = [
+    ("APP-101 Login", "waiting"),
+    ("APP-102 Search", "working"),
+    ("APP-103 Profile", "done"),
+    ("APP-104 Checkout", "error"),
+    ("APP-105 Settings", "ready"),
+]
+ENV = dict(os.environ, TZ="UTC", TERM="xterm-256color", TMUX="")
 ENV.pop("TMUX_PANE", None)
 COLORS = dict(
     black="#45475a", red="#f38ba8", green="#a6e3a1", brown="#f9e2af", blue="#89b4fa",
@@ -57,21 +36,6 @@ COLORS = dict(
     brightred="#f38ba8", brightgreen="#a6e3a1", brightbrown="#f9e2af", brightblue="#89b4fa",
     brightmagenta="#f5c2e7", brightcyan="#94e2d5", brightwhite="#a6adc8",
 )
-FAKE_GH = """#!/bin/sh
-case "$1 $2 $3" in
-  "pr view https://github.com/acme/app/pull/112")
-    echo '{"state":"MERGED","isDraft":false,"additions":96,"deletions":12,"mergeable":"UNKNOWN","statusCheckRollup":[{"name":"lint","status":"COMPLETED","conclusion":"SUCCESS"}]}' ;;
-  "pr view https://github.com/acme/app/pull/118")
-    echo '{"state":"OPEN","isDraft":false,"additions":284,"deletions":31,"mergeable":"MERGEABLE","statusCheckRollup":[{"name":"lint","status":"COMPLETED","conclusion":"FAILURE"},{"name":"test","status":"COMPLETED","conclusion":"SUCCESS"},{"name":"build","status":"COMPLETED","conclusion":"SUCCESS"}]}' ;;
-  "pr view https://github.com/acme/app/pull/121")
-    echo '{"state":"OPEN","isDraft":true,"additions":96,"deletions":12,"mergeable":"MERGEABLE","statusCheckRollup":[{"name":"lint","status":"COMPLETED","conclusion":"SUCCESS"},{"name":"test","status":"IN_PROGRESS","conclusion":""}]}' ;;
-  "api graphql -F")
-    case "$4" in
-      n=118) echo '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[{"isResolved":false,"comments":{"nodes":[{"author":{"login":"claude[bot]"}}]}},{"isResolved":false,"comments":{"nodes":[{"author":{"login":"sam"}}]}}]}}}}}' ;;
-      *) echo '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[]}}}}}' ;;
-    esac ;;
-esac
-"""
 
 
 def color(value, default):
@@ -108,153 +72,95 @@ def render(screen, name):
     print(name, canvas.size)
 
 
-def crop_cells(screen, left, top, width, height):
-    result = pyte.Screen(width, height)
-    for row in range(height):
-        for column in range(width):
-            result.buffer[row][column] = screen.buffer[top + row][left + column]
+def last_line(screen):
+    result = pyte.Screen(screen.columns, 1)
+    for column in range(screen.columns):
+        result.buffer[0][column] = screen.buffer[screen.lines - 1][column]
     return result
 
 
-def tmux(*args):
-    return subprocess.check_output(["tmux", "-S", SOCKET, *args], env=ENV, text=True).strip()
+def tmux(socket, *args):
+    return subprocess.check_output(["tmux", "-S", socket, *args], env=ENV, text=True).strip()
 
 
-def drain(descriptor, stream, duration=0.6):
-    decoder = codecs.getincrementaldecoder("utf-8")("replace")
+def drain(descriptor, feed, duration):
     deadline = time.monotonic() + duration
     while time.monotonic() < deadline:
         ready, _, _ = select.select([descriptor], [], [], max(0, deadline - time.monotonic()))
         if ready:
-            stream.feed(decoder.decode(os.read(descriptor, 65536)))
+            feed(os.read(descriptor, 65536))
 
 
-def transcript(question):
-    file = WORK / "docs-session.jsonl"
-    entries = [
-        {"type": "user", "timestamp": "2026-12-05T12:00:00Z", "message": {"content": "Tidy the setup docs."}},
-        {
-            "type": "assistant",
-            "timestamp": "2026-12-05T12:01:00Z",
-            "message": {
-                "content": [
-                    {
-                        "type": "tool_use",
-                        "name": "AskUserQuestion",
-                        "input": {"questions": [{"question": question}]},
-                    }
-                ]
-            },
-        },
-    ]
-    file.write_text("\n".join(json.dumps(entry) for entry in entries) + "\n")
-    return str(file)
-
-
-def at(ago):
-    return dict(ENV, CAPTURE_TIME=str(NOW - ago))
-
-
-def register(target, agent, status, session_id, title, usage, transcript_path="", ago=0):
-    pane = tmux("display-message", "-p", "-t", target, "#{pane_id}")
-    for key, value in [
-        ("agent_status", status),
-        ("agent_type", agent),
-        ("agent_session_id", session_id),
-        ("agent_status_since", str(NOW - ago)),
-        ("agent_usage", usage),
-    ]:
-        tmux("set-option", "-p", "-t", pane, "@" + key, value)
-    payload = {"session_id": session_id, "cwd": "/projects/app", "transcript_path": transcript_path}
-    subprocess.run(
-        [str(RUNS), "session", status, "--agent", agent, "--pane", pane, "--socket", SOCKET, "--title", title],
-        input=json.dumps(payload), env=at(ago), text=True, check=True,
-    )
-
-
-def track(run_id, session_id, agent, state, phase, prs=(), note="", ago=0):
-    command = [str(RUNS), "set", run_id, "--session", session_id, "--agent", agent, "--repo", "app",
-               "--state", state, "--phase", phase]
-    if note:
-        command += ["--note", note]
-    subprocess.run(command, env=at(ago), check=True, capture_output=True)
-    for pr in prs:
-        subprocess.run([str(RUNS), "set", run_id, "--pr", pr], env=at(ago), check=True, capture_output=True)
-
-
-def capture():
-    gh = WORK / "bin/gh"
-    gh.write_text(FAKE_GH)
-    gh.chmod(0o755)
+def capture(columns, lines, shoot):
+    socket = str(SOCKETS / shoot.__name__)
     theme = Path.home() / ".config/tmux/plugins/catppuccin/tmux/themes/catppuccin_mocha_tmux.conf"
-    lines = (ROOT / "tmux.conf").read_text().splitlines()
-    safe = [line for line in lines if not line.startswith(("run ", "set-hook "))]
+    config_lines = (ROOT / "tmux.conf").read_text().splitlines()
+    safe = [line for line in config_lines if not line.startswith(("run ", "set-hook "))]
     config = WORK / "tmux.conf"
     config.write_text(
         f"source-file {theme}\n" + "\n".join(safe)
         + "\nset -g status-style bg=#1e1e2e,fg=#cdd6f4\nset -g status-right \"\"\n"
         "set -g default-shell /bin/sh\nset -g default-terminal xterm-256color\n"
-        "set -g status-interval 1\nset -g automatic-rename off\n"
-        "set -g popup-style bg=#1e1e2e,fg=#cdd6f4\nset -g popup-border-style fg=#45475a\n"
+        "set -g automatic-rename off\n"
     )
+    first, *rest = WINDOWS
     subprocess.run(
-        ["tmux", "-S", SOCKET, "-f", str(config), "new-session", "-d", "-s", "work",
-         "-n", "APP-101 Login", "-x", str(COLUMNS), "-y", str(LINES), "/bin/cat"],
+        ["tmux", "-S", socket, "-f", str(config), "new-session", "-d", "-s", "work",
+         "-n", first[0], "-x", str(columns), "-y", str(lines), "/bin/cat"],
         env=ENV, check=True,
     )
     client = master = None
     try:
-        for name in ["APP-102 Search", "APP-103 Profile", "APP-104 Checkout"]:
-            tmux("new-window", "-d", "-t", "work", "-n", name, "/bin/cat")
-        tmux("new-session", "-d", "-s", "docs", "-n", "Setup docs", "/bin/cat")
-
-        register("work:0", "claude", "waiting", "s101", "APP-101", "41.2M (39.8M cached) · $18.40", ago=540)
-        track("APP-101", "s101", "claude", "waiting", "8 bot review",
-              ("https://github.com/acme/app/pull/112", "https://github.com/acme/app/pull/118"),
-              "1 check(s) failed, 2 open thread(s)", ago=540)
-        register("work:1", "codex", "working", "s102", "APP-102", "12.9M (12.1M cached) · $6.05", ago=20)
-        track("APP-102", "s102", "codex", "running", "5 implement", ago=20)
-        register("work:2", "claude", "done", "s103", "APP-103", "22.4M (21.0M cached) · $9.70", ago=240)
-        track("APP-103", "s103", "claude", "running", "7 local review",
-              ("https://github.com/acme/app/pull/121",), ago=240)
-        register("work:3", "claude", "error", "s104", "APP-104", "3.3M (3.0M cached) · $1.48", ago=180)
-        track("APP-104", "s104", "claude", "running", "2 consistency check", ago=180)
-        register("docs:0", "claude", "waiting", "s201", "Tidy the setup docs",
-                 "2.1M (1.9M cached) · $0.92", transcript("Should the README keep the Linux steps?"), ago=480)
-
-        tmux("set-option", "-g", "status-right", f"#({RUNS} bar)")
-        tmux("select-window", "-t", "work:0")
+        for name, _ in rest:
+            tmux(socket, "new-window", "-d", "-t", "work", "-n", name, "/bin/cat")
+        for index, (_, status) in enumerate(WINDOWS):
+            tmux(socket, "set-option", "-p", "-t", f"work:{index}", "@agent_status", status)
+        tmux(socket, "new-session", "-d", "-s", "docs", "-n", "Setup docs", "/bin/cat")
+        tmux(socket, "select-window", "-t", "work:0")
         master, slave = pty.openpty()
-        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", LINES, COLUMNS, 0, 0))
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", lines, columns, 0, 0))
         client = subprocess.Popen(
-            ["tmux", "-S", SOCKET, "attach-session", "-t", "work"],
+            ["tmux", "-S", socket, "attach-session", "-t", "work"],
             stdin=slave, stdout=slave, stderr=slave, env=ENV,
         )
         os.close(slave)
-        screen = pyte.Screen(COLUMNS, LINES)
+        screen = pyte.Screen(columns, lines)
         screen.report_device_status = lambda *args, **kwargs: None
         stream = pyte.Stream(screen)
-        drain(master, stream, 2.5)
-        render(crop_cells(screen, 0, LINES - 1, COLUMNS, 1), "agent-status")
-        os.write(master, b"\x02a")
-        drain(master, stream, 2.0)
-        render(screen, "session-picker")
-        os.write(master, b"d")
-        drain(master, stream, 2.0)
-        render(screen, "run-details")
-        os.write(master, b"q")
-        drain(master, stream)
+        decoder = codecs.getincrementaldecoder("utf-8")("replace")
+
+        def feed(data):
+            stream.feed(decoder.decode(data))
+
+        drain(master, feed, 2.5)
+        shoot(master, screen, feed)
     finally:
         if master is not None:
             os.close(master)
-        subprocess.run(["tmux", "-S", SOCKET, "kill-server"], capture_output=True)
+        subprocess.run(["tmux", "-S", socket, "kill-server"], capture_output=True)
         if client:
             client.terminate()
             client.wait(timeout=5)
 
 
+def status_bar(master, screen, feed):
+    render(last_line(screen), "agent-status")
+
+
+def session_tree(master, screen, feed):
+    os.write(master, b"\x02s")
+    drain(master, feed, 1.5)
+    os.write(master, b"+")
+    drain(master, feed, 1.5)
+    shown = "\n".join(screen.display)
+    if "4: APP-105 Settings" not in shown or "+ docs:" not in shown:
+        raise SystemExit("The session tree did not open and expand:\n" + shown)
+    render(screen, "session-tree")
+
+
 try:
-    capture()
+    capture(150, 24, status_bar)
+    capture(132, 30, session_tree)
 finally:
     shutil.rmtree(WORK, ignore_errors=True)
-    shutil.rmtree(Path(SOCKET).parent, ignore_errors=True)
+    shutil.rmtree(SOCKETS, ignore_errors=True)
