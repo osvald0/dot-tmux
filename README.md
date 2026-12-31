@@ -22,9 +22,9 @@ shows [conversation logs](docs/reference.md#conversation-logs),
 This setup targets macOS. It needs tmux, Git, `jq`, Python 3, and `uv`.
 Install [agent-skills](https://github.com/osvald0/agent-skills)' global tools for
 the session registry, and add `~/.local/bin` to your `PATH`.
-Lazygit is needed for `prefix G`, Neovim for `prefix N`, Ghostty for `prefix C-e`, and `fzf` with
-`fzf-tmux` for `prefix u`. Setup downloads plugins but does not install these
-tools or the agent CLIs.
+Lazygit is needed for `prefix G`, Neovim for `prefix N`, Ghostty for
+`prefix C-e`, and `fzf` with `fzf-tmux` for `prefix u`. Setup downloads plugins
+but does not install these tools or the agent CLIs.
 
 From this checkout:
 

@@ -79,24 +79,26 @@ list and choose a link to open it with the system's URL opener. It requires
 `prefix N` opens the `@notes-dir` folder (default `~/notes`) in Neovim, in a
 popup. It starts the editor with `.` as its argument, so a file explorer such as
 nvim-tree shows the folder. Press `prefix N` or `prefix d` inside the popup to
-close it, as its title says. Neovim keeps running while the popup is closed, so
+close it, as its title says. Inside the popup the prefix is always `C-b`, and
+no other tmux keys are bound there. Neovim keeps running while the popup is closed, so
 open files, cursor positions, and unsaved changes are there when it reopens.
-Quitting Neovim with `:q` ends that state, and the next `prefix N` starts it
+Quitting Neovim with `:qa` ends that state, and the next `prefix N` starts it
 fresh.
 
 Neovim runs in a separate tmux server (`tmux -L notes`) configured by
 [notes.tmux.conf](../notes.tmux.conf), so the notes session does not appear in
 `prefix s` or layout saves. It does not survive a reboot; save files to keep
 changes. Set the folder or editor in `~/.tmux.local.conf`, which tmux.conf
-sources last when it exists:
+sources before plugins load when it exists:
 
 ```tmux
 set -g @notes-dir '~/notes'
 set -g @notes-editor 'NVIM_APPNAME=my-nvim nvim'
 ```
 
-The notes server reads its config only when it starts. To apply changes to it,
-quit Neovim or run `tmux -L notes kill-server`, which discards unsaved changes.
+After changing `@notes-dir` or `@notes-editor`, reload the main config with
+`prefix R`. The notes server reads them only when it starts, so also quit Neovim
+or run `tmux -L notes kill-server`, which discards unsaved changes.
 
 ## Conversation logs
 

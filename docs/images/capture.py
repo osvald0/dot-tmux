@@ -95,7 +95,7 @@ def capture(columns, lines, shoot):
     socket = str(SOCKETS / shoot.__name__)
     theme = Path.home() / ".config/tmux/plugins/catppuccin/tmux/themes/catppuccin_mocha_tmux.conf"
     config_lines = (ROOT / "tmux.conf").read_text().splitlines()
-    safe = [line for line in config_lines if not line.startswith(("run ", "set-hook "))]
+    safe = [line for line in config_lines if not line.startswith(("run ", "set-hook ", "source-file "))]
     config = WORK / "tmux.conf"
     config.write_text(
         f"source-file {theme}\n" + "\n".join(safe)
