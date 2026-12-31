@@ -22,7 +22,7 @@ shows [conversation logs](docs/reference.md#conversation-logs),
 This setup targets macOS. It needs tmux, Git, `jq`, Python 3, and `uv`.
 Install [agent-skills](https://github.com/osvald0/agent-skills)' global tools for
 the session registry, and add `~/.local/bin` to your `PATH`.
-Lazygit is needed for `prefix G`, Ghostty for `prefix C-e`, and `fzf` with
+Lazygit is needed for `prefix G`, Neovim for `prefix N`, Ghostty for `prefix C-e`, and `fzf` with
 `fzf-tmux` for `prefix u`. Setup downloads plugins but does not install these
 tools or the agent CLIs.
 
@@ -59,6 +59,7 @@ The default prefix is `Ctrl-b`. Press and release it, then press the listed key.
 | `prefix v` | Show Claude and Codex account usage |
 | `prefix S` | Show CPU, memory, disk, and agent resource usage |
 | `prefix G` | Open Lazygit |
+| `prefix N` | Open or close notes in Neovim; it keeps its state while closed |
 | `prefix u` | Pick and open a URL from the current pane's visible text |
 | `prefix [` | Enter copy mode to select text or browse scrollback |
 | `prefix y` / `prefix Y` | Copy the current line / pane's working directory |
@@ -108,7 +109,7 @@ notifications. See [notification behavior](docs/reference.md#notifications).
 `runs --all` lists saved conversations, including closed panes, and `runs go`
 prints the resume command for one with no open pane.
 
-Terminal layouts autosave every 15 minutes. Restore is manual with
+Terminal layouts autosave every 5 minutes. Restore is manual with
 `prefix Ctrl-r`; `prefix Ctrl-s` saves at once. Pane contents are not saved.
 See [restore troubleshooting](docs/reference.md#restore-troubleshooting) if a
 layout or conversation is missing.
