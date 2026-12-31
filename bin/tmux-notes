@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+repo_root=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd -P)
+
+notes_dir=$(tmux show -gqv @notes-dir)
+notes_dir=${notes_dir:-$HOME/notes}
+notes_dir=${notes_dir/#\~/$HOME}
+editor=$(tmux show -gqv @notes-editor)
+editor=${editor:-nvim}
+
+mkdir -p "$notes_dir"
+
+# A full path keeps tmux-continuum from counting a second server and stopping autosave
+tmux_binary=$(command -v tmux)
+
+unset TMUX
+exec "$tmux_binary" -L notes -f "$repo_root/notes.tmux.conf" \
+  new-session -A -s notes -c "$notes_dir" "$editor ."
