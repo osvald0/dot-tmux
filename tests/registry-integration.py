@@ -58,7 +58,7 @@ def verify(runs):
             hook("waiting")
             visible = command()
             row = next((line for line in visible.splitlines() if "integration-run" in line), "")
-            assert "WAITING" in row, visible
+            assert row.split()[2:3] == ["WAITING"], visible
             hook("clear")
             history = command("--all")
             assert "integration-run" in history and "old-run" in history, history

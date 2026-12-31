@@ -8,7 +8,7 @@ Popups use Catppuccin Mocha over a Dracula terminal background.
 
 | Image | Source |
 | --- | --- |
-| [Session tree](session-tree.png) | The `prefix s` binding in [tmux.conf](../../tmux.conf) in the same server, with the work session expanded |
+| [Session tree](session-tree.png) | The `prefix s` binding in [tmux.conf](../../tmux.conf), in a temporary tmux server with the same windows and the work session expanded |
 | [Agent status](agent-status.png) | The status bar of a temporary tmux server, with one window for each activity color |
 | [Conversation logs](conversation-logs.png) | The running [tmux-agent-logs](../../bin/tmux-agent-logs) viewer, reading sample transcript and task files |
 | [Tab usage](tab-usage.png) | [tmux-agent-usage-popup](../../bin/tmux-agent-usage-popup) in its configured 36 by 14 popup, with sample Claude pane values |
@@ -28,5 +28,6 @@ descriptive task names in the tree and tabs. Check readability at the
 width used in the docs, and update the alt text if the example changes.
 
 [capture.py](capture.py) redraws the agent status and session tree images this
-way. After a change to the tab or tree formats, run `uv run docs/images/capture.py` from the checkout; it
-needs JetBrains Mono in `~/Library/Fonts` and the installed Catppuccin theme.
+way. After a change to the tab or tree formats, run
+`uv run docs/images/capture.py` from the checkout; it needs JetBrains Mono in
+`~/Library/Fonts` and the installed Catppuccin theme.

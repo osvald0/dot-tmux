@@ -20,7 +20,7 @@ from PIL import Image, ImageDraw, ImageFont
 OUTPUT = Path(__file__).resolve().parent
 ROOT = OUTPUT.parents[1]
 WORK = Path(tempfile.mkdtemp(prefix="dot-tmux-capture-"))
-SOCKET = str(Path(tempfile.mkdtemp(prefix="dtc", dir="/tmp")) / "s")
+SOCKETS = Path(tempfile.mkdtemp(prefix="dtc", dir="/tmp"))
 WINDOWS = [
     ("APP-101 Login", "waiting"),
     ("APP-102 Search", "working"),
@@ -79,20 +79,20 @@ def last_line(screen):
     return result
 
 
-def tmux(*args):
-    return subprocess.check_output(["tmux", "-S", SOCKET, *args], env=ENV, text=True).strip()
+def tmux(socket, *args):
+    return subprocess.check_output(["tmux", "-S", socket, *args], env=ENV, text=True).strip()
 
 
-def drain(descriptor, stream, duration):
-    decoder = codecs.getincrementaldecoder("utf-8")("replace")
+def drain(descriptor, feed, duration):
     deadline = time.monotonic() + duration
     while time.monotonic() < deadline:
         ready, _, _ = select.select([descriptor], [], [], max(0, deadline - time.monotonic()))
         if ready:
-            stream.feed(decoder.decode(os.read(descriptor, 65536)))
+            feed(os.read(descriptor, 65536))
 
 
 def capture(columns, lines, shoot):
+    socket = str(SOCKETS / shoot.__name__)
     theme = Path.home() / ".config/tmux/plugins/catppuccin/tmux/themes/catppuccin_mocha_tmux.conf"
     config_lines = (ROOT / "tmux.conf").read_text().splitlines()
     safe = [line for line in config_lines if not line.startswith(("run ", "set-hook "))]
@@ -105,48 +105,56 @@ def capture(columns, lines, shoot):
     )
     first, *rest = WINDOWS
     subprocess.run(
-        ["tmux", "-S", SOCKET, "-f", str(config), "new-session", "-d", "-s", "work",
+        ["tmux", "-S", socket, "-f", str(config), "new-session", "-d", "-s", "work",
          "-n", first[0], "-x", str(columns), "-y", str(lines), "/bin/cat"],
         env=ENV, check=True,
     )
     client = master = None
     try:
         for name, _ in rest:
-            tmux("new-window", "-d", "-t", "work", "-n", name, "/bin/cat")
+            tmux(socket, "new-window", "-d", "-t", "work", "-n", name, "/bin/cat")
         for index, (_, status) in enumerate(WINDOWS):
-            tmux("set-option", "-p", "-t", f"work:{index}", "@agent_status", status)
-        tmux("new-session", "-d", "-s", "docs", "-n", "Setup docs", "/bin/cat")
-        tmux("select-window", "-t", "work:0")
+            tmux(socket, "set-option", "-p", "-t", f"work:{index}", "@agent_status", status)
+        tmux(socket, "new-session", "-d", "-s", "docs", "-n", "Setup docs", "/bin/cat")
+        tmux(socket, "select-window", "-t", "work:0")
         master, slave = pty.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", lines, columns, 0, 0))
         client = subprocess.Popen(
-            ["tmux", "-S", SOCKET, "attach-session", "-t", "work"],
+            ["tmux", "-S", socket, "attach-session", "-t", "work"],
             stdin=slave, stdout=slave, stderr=slave, env=ENV,
         )
         os.close(slave)
         screen = pyte.Screen(columns, lines)
         screen.report_device_status = lambda *args, **kwargs: None
         stream = pyte.Stream(screen)
-        drain(master, stream, 2.5)
-        shoot(master, screen, stream)
+        decoder = codecs.getincrementaldecoder("utf-8")("replace")
+
+        def feed(data):
+            stream.feed(decoder.decode(data))
+
+        drain(master, feed, 2.5)
+        shoot(master, screen, feed)
     finally:
         if master is not None:
             os.close(master)
-        subprocess.run(["tmux", "-S", SOCKET, "kill-server"], capture_output=True)
+        subprocess.run(["tmux", "-S", socket, "kill-server"], capture_output=True)
         if client:
             client.terminate()
             client.wait(timeout=5)
 
 
-def status_bar(master, screen, stream):
+def status_bar(master, screen, feed):
     render(last_line(screen), "agent-status")
 
 
-def session_tree(master, screen, stream):
+def session_tree(master, screen, feed):
     os.write(master, b"\x02s")
-    drain(master, stream, 1.5)
+    drain(master, feed, 1.5)
     os.write(master, b"+")
-    drain(master, stream, 1.5)
+    drain(master, feed, 1.5)
+    shown = "\n".join(screen.display)
+    if "4: APP-105 Settings" not in shown or "+ docs:" not in shown:
+        raise SystemExit("The session tree did not open and expand:\n" + shown)
     render(screen, "session-tree")
 
 
@@ -155,4 +163,4 @@ try:
     capture(132, 30, session_tree)
 finally:
     shutil.rmtree(WORK, ignore_errors=True)
-    shutil.rmtree(Path(SOCKET).parent, ignore_errors=True)
+    shutil.rmtree(SOCKETS, ignore_errors=True)
