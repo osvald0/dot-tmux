@@ -34,7 +34,7 @@ newer and install `rich` on first use, which may need network access.
 
 | Feature | Claude Code | Codex | opencode |
 | --- | --- | --- | --- |
-| Session picker, activity colors, and conversation restore | Yes | Yes | Yes |
+| Session registry, activity colors, and conversation restore | Yes | Yes | Yes |
 | Main conversation logs | Yes | Yes | Not supported |
 | Subagent and background task logs | Yes, from Claude task files | Not supported | Not supported |
 | Tab tokens and cost | Transcript tokens and status-line cost | Transcript tokens and estimated API cost for known models | Not supported |
@@ -63,7 +63,7 @@ failed panes are not included. With no other candidate, it reports
 command, with Claude's numeric process name replaced by its pane title.
 Windows sort by name, ignoring case, after creation or renaming; `prefix O`
 sorts manually. Sorting closes number gaps and keeps the current window
-selected, so window indexes and picker `WHERE` values can change.
+selected, so window indexes can change.
 
 Mouse support is enabled. Scroll or use `prefix [` to browse up to 100,000
 lines of pane history. Select text and press `y` in copy mode to copy it to the
@@ -283,8 +283,8 @@ Shift+Enter and modified keys are enabled through tmux's extended-key support.
 
 | Symptom | Check |
 | --- | --- |
-| A conversation is missing from the picker | Look in `runs --all`; closed or unbound conversations are hidden from the normal list. |
-| The picker command is missing | Install agent-skills' global tools and confirm `~/.local/bin/runs` exists. |
+| A conversation is missing from `runs` or Simul | Look in `runs --all`; closed or unbound conversations are hidden from the normal list. |
+| The `runs` command is missing | Install agent-skills' global tools and confirm `~/.local/bin/runs` exists. |
 | Logs do not open | Rerun `./setup.sh` from the checkout and confirm `uv` is installed. |
 | Tab usage is empty | Confirm Claude's status line calls the helper, or let Codex emit a status event with its transcript path. opencode has no tab-usage integration. |
 | The `Today` row is missing or unavailable | Connect Claude daily spend, refresh with `r`, and check the UTC date. Expired web credentials need reconnecting. |
