@@ -21,7 +21,6 @@ OUTPUT = Path(__file__).resolve().parent
 ROOT = OUTPUT.parents[1]
 WORK = Path(tempfile.mkdtemp(prefix="dot-tmux-capture-"))
 SOCKET = str(Path(tempfile.mkdtemp(prefix="dtc", dir="/tmp")) / "s")
-COLUMNS, LINES = 150, 24
 WINDOWS = [
     ("APP-101 Login", "waiting"),
     ("APP-102 Search", "working"),
@@ -93,10 +92,10 @@ def drain(descriptor, stream, duration):
             stream.feed(decoder.decode(os.read(descriptor, 65536)))
 
 
-def capture():
+def capture(columns, lines, shoot):
     theme = Path.home() / ".config/tmux/plugins/catppuccin/tmux/themes/catppuccin_mocha_tmux.conf"
-    lines = (ROOT / "tmux.conf").read_text().splitlines()
-    safe = [line for line in lines if not line.startswith(("run ", "set-hook "))]
+    config_lines = (ROOT / "tmux.conf").read_text().splitlines()
+    safe = [line for line in config_lines if not line.startswith(("run ", "set-hook "))]
     config = WORK / "tmux.conf"
     config.write_text(
         f"source-file {theme}\n" + "\n".join(safe)
@@ -107,7 +106,7 @@ def capture():
     first, *rest = WINDOWS
     subprocess.run(
         ["tmux", "-S", SOCKET, "-f", str(config), "new-session", "-d", "-s", "work",
-         "-n", first[0], "-x", str(COLUMNS), "-y", str(LINES), "/bin/cat"],
+         "-n", first[0], "-x", str(columns), "-y", str(lines), "/bin/cat"],
         env=ENV, check=True,
     )
     client = master = None
@@ -116,18 +115,20 @@ def capture():
             tmux("new-window", "-d", "-t", "work", "-n", name, "/bin/cat")
         for index, (_, status) in enumerate(WINDOWS):
             tmux("set-option", "-p", "-t", f"work:{index}", "@agent_status", status)
+        tmux("new-session", "-d", "-s", "docs", "-n", "Setup docs", "/bin/cat")
         tmux("select-window", "-t", "work:0")
         master, slave = pty.openpty()
-        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", LINES, COLUMNS, 0, 0))
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", lines, columns, 0, 0))
         client = subprocess.Popen(
             ["tmux", "-S", SOCKET, "attach-session", "-t", "work"],
             stdin=slave, stdout=slave, stderr=slave, env=ENV,
         )
         os.close(slave)
-        screen = pyte.Screen(COLUMNS, LINES)
+        screen = pyte.Screen(columns, lines)
         screen.report_device_status = lambda *args, **kwargs: None
-        drain(master, pyte.Stream(screen), 2.5)
-        render(last_line(screen), "agent-status")
+        stream = pyte.Stream(screen)
+        drain(master, stream, 2.5)
+        shoot(master, screen, stream)
     finally:
         if master is not None:
             os.close(master)
@@ -137,8 +138,21 @@ def capture():
             client.wait(timeout=5)
 
 
+def status_bar(master, screen, stream):
+    render(last_line(screen), "agent-status")
+
+
+def session_tree(master, screen, stream):
+    os.write(master, b"\x02s")
+    drain(master, stream, 1.5)
+    os.write(master, b"+")
+    drain(master, stream, 1.5)
+    render(screen, "session-tree")
+
+
 try:
-    capture()
+    capture(150, 24, status_bar)
+    capture(132, 30, session_tree)
 finally:
     shutil.rmtree(WORK, ignore_errors=True)
     shutil.rmtree(Path(SOCKET).parent, ignore_errors=True)
