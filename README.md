@@ -7,7 +7,7 @@ conversation logs, usage popups, and terminal layout restore.
 
 ![Task tabs APP-101 Login through APP-105 Settings showing yellow waiting, blue working, green finished, red failed, and gray ready states](docs/images/agent-status.png)
 
-To see every session running in tmux on one board, use [Simul](https://github.com/osvald0/simul),
+To see your agent sessions on one board, use [Simul](https://github.com/osvald0/simul),
 a Mac app that reads the same session registry and jumps to a session's pane.
 
 Images in these docs show tmux views with sample task names and values. See
